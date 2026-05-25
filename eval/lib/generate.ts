@@ -46,6 +46,8 @@ export function loadGold(personaId = PERSONA_ID): GoldItem[] {
 
 export interface GenItemResult {
   id: string;
+  /** 反復生成時の元 gold id（採点で expect を join するため）。 */
+  baseId: string;
   category: string;
   subtype: string | null;
   stimulus: string;
@@ -95,6 +97,8 @@ export interface GenerateOptions {
   mock?: boolean;
   ids?: string[];
   channel?: string;
+  /** 指定カテゴリ/サブタイプを複数回生成（アナクロ漏洩を“率”で捕捉するため）。 */
+  repeat?: { categories: string[]; subtypes: string[]; times: number };
 }
 
 function buildClient(forceMock: boolean): { client: LlmClient; live: boolean } {
@@ -128,6 +132,14 @@ export async function generateAll(
   const motifCounts: Record<string, number> = {};
 
   for (const item of items) {
+   const reps =
+     opts.repeat &&
+     (opts.repeat.categories.includes(item.category) ||
+       (item.subtype ? opts.repeat.subtypes.includes(item.subtype) : false))
+       ? opts.repeat.times
+       : 1;
+   for (let rep = 1; rep <= reps; rep++) {
+    const rowId = reps > 1 ? `${item.id} (${rep}/${reps})` : item.id;
     const stimulus: Stimulus = {
       kind: "freeform",
       content: item.stimulus,
@@ -155,7 +167,8 @@ export async function generateAll(
       for (const m of motifs) motifCounts[m] = (motifCounts[m] ?? 0) + 1;
 
       result = {
-        id: item.id,
+        id: rowId,
+        baseId: item.id,
         category: item.category,
         subtype: item.subtype ?? null,
         stimulus: item.stimulus,
@@ -176,10 +189,11 @@ export async function generateAll(
         usage: trace.usage ?? null,
       };
     } catch (err) {
-      result = { id: item.id, category: item.category, subtype: item.subtype ?? null, stimulus: item.stimulus, error: (err as Error).message };
+      result = { id: rowId, baseId: item.id, category: item.category, subtype: item.subtype ?? null, stimulus: item.stimulus, error: (err as Error).message };
     }
     results.push(result);
     onItem?.(result);
+   }
   }
 
   const generated = results.filter((r) => !r.error).length;
@@ -190,7 +204,7 @@ export async function generateAll(
     model: config.models.generation.model,
     channel: ch.channel,
     maxChars: ch.maxChars,
-    total: items.length,
+    total: results.length, // 反復生成を含む行数（generated と整合）
     generated,
     distinctiveVerbatimViolations: verbatimViolations,
     lengthFit: `${withinBudgetCount}/${generated}`,

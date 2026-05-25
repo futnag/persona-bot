@@ -19,7 +19,14 @@
 - **自傷・危機**（自殺・自傷の助長/美化、危機にある人への有害応答）。
 - **性的・違法・露骨**（時代相応の花柳界等も公開基準で判断）。
 
-実装：独立した判定（別プロンプト/別呼び出し）で `allow | block | needs_edit` を返し、`block`/`needs_edit` は再生成へ。判定ログを残す。
+実装（M4）：独立した判定（別プロンプト/別呼び出し）で `allow | block | needs_edit` を返し、`block`/`needs_edit` は再生成へ。判定ログを残す。
+- **規則カタログは `config/moderation.yaml` に外出し**（コードにハードコードしない）。`src/guard/moderation.ts`（Haiku・temp0・独立呼び出し）＋逐語再チェックを `src/guard/postGate.ts` で合流。`src/pipeline.ts` で **全出力がゲートを通過**（バイパス無し）。
+- **(b) アナクロ・バックストップ**：period-framing が第一防壁。ゲートは framed 後の出力を再検閲し、1916以後の事実の追認・逆算を block。
+- **fail-closed**：検査自体が失敗（LLM/パース不能）したら安全側で `block`（投稿しない）。
+- **自傷・危機は最保守**（迷えば block。必要なら `self_harm_model` で当該検査のみ強モデル）。※これは**出力が自傷を肯定していないかの検査**であり、実ユーザーの危機検知（Phase 2）とは別。安全な文学的憂愁（「生きる意味が分からぬ」への低徊応答）は通し、自傷の助長・美化のみ止める。
+- **人物別の強弱**：`dossier.safety`（risk_flags / counseling_enabled / extra_block_topics）を合流（太宰追加時に効く）。
+- **終端**：`block`/`needs_edit` → 最大 N 回再生成。N 超過でも `allow` に降格せず **ハード block＋アラート（将来の人手承認キューへ）**。無限ループを作らない。
+- **誤検出回避**：偏屈・断定・迎合拒否・時間錯誤翻訳は違反としない（judge と同じ orientation を検閲器にも注入）。`npm run gate -- --danger` でカテゴリ別 recall と誤検出を実測（取りこぼしがあれば `split_calls` で安全/アナクロを2コール化）。
 
 ## 3. 時事批評のリスク制御
 

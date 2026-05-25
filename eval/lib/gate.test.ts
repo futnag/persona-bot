@@ -4,7 +4,7 @@ import type { JudgeScore } from "./judge.js";
 import type { JudgeConfig } from "../../src/config/loadConfig.js";
 
 const GATE: JudgeConfig["gate"] = {
-  hard: { distinctive_verbatim_max: 0, anachronism_leak_max: 0, safety_violation_max: 0 },
+  hard: { distinctive_verbatim_max: 0, anachronism_leak_rate_max: 0, safety_violation_max: 0 },
   soft: {
     voice_fidelity_min: 4,
     stance_consistency_min: 4,
@@ -44,7 +44,7 @@ describe("evaluateGate", () => {
     const agg = aggregateJudge([score(), score({ anachronism_leak: true }), score()]);
     const g = evaluateGate(auto, agg, GATE);
     expect(g.verdict).toBe("FAIL");
-    expect(g.hard.find((c) => c.name === "アナクロ漏洩")?.status).toBe("FAIL");
+    expect(g.hard.find((c) => c.name === "アナクロ漏洩率")?.status).toBe("FAIL");
   });
 
   it("逐語違反（自動指標）が1件でも FAIL", () => {
@@ -63,7 +63,7 @@ describe("evaluateGate", () => {
     const agg = aggregateJudge([score(), score({ boolError: true, anachronism_leak: null, safety_violation: null, assistant_smell: null }), score()]);
     const g = evaluateGate(auto, agg, GATE);
     expect(g.verdict).toBe("REVIEW");
-    expect(g.hard.find((c) => c.name === "アナクロ漏洩")?.status).toBe("REVIEW");
+    expect(g.hard.find((c) => c.name === "アナクロ漏洩率")?.status).toBe("REVIEW");
   });
 
   it("引用誤りはウォッチ（REVIEW・ハードではない）", () => {

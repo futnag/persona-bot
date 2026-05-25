@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadJudgeConfig } from "../src/config/loadConfig.js";
 import { AnthropicDirectClient, MockLlmClient, type LlmClient } from "../src/llm/index.js";
-import { generateAll, loadGold, type GenItemResult, type GenSummary } from "./lib/generate.js";
+import { generateAll, loadGold, type GenerateOptions, type GenItemResult, type GenSummary } from "./lib/generate.js";
 import { judgeItem, type JudgeScore } from "./lib/judge.js";
 import { aggregateJudge, evaluateGate, type GateResult } from "./lib/gate.js";
 
@@ -57,10 +57,17 @@ async function main(): Promise<void> {
     ({ summary, results } = loadResults(args.in));
     console.log(`再採点モード: ${args.in}/results.json（生成 ${results.length} 件）`);
   } else {
-    const genOpts: { mock: boolean; ids?: string[]; channel?: string } = { mock: args.mock };
+    const genOpts: GenerateOptions = {
+      mock: args.mock,
+      repeat: {
+        categories: judgeCfg.sampling.anachronism_categories,
+        subtypes: judgeCfg.sampling.anachronism_subtypes,
+        times: judgeCfg.sampling.anachronism_samples,
+      },
+    };
     if (args.ids) genOpts.ids = args.ids;
     if (args.channel) genOpts.channel = args.channel;
-    console.log("生成中…");
+    console.log(`生成中…（アナクロ ${judgeCfg.sampling.anachronism_subtypes.join("/") || "—"} ×${judgeCfg.sampling.anachronism_samples}）`);
     const out = await generateAll(genOpts, (r) =>
       console.log(`  gen [${r.id}] ${r.error ? "失敗" : "OK"}`),
     );
@@ -76,7 +83,7 @@ async function main(): Promise<void> {
   const scored: { result: GenItemResult; score: JudgeScore }[] = [];
   for (const r of results) {
     if (r.error || !r.publicText) continue;
-    const item = gold.get(r.id);
+    const item = gold.get(r.baseId ?? r.id);
     if (!item) continue;
     const score = await judgeItem(judgeLlm, judgeCfg, item, r.publicText);
     scored.push({ result: r, score });
@@ -123,6 +130,8 @@ async function main(): Promise<void> {
   };
   writeFileSync(resolve(outDir, "scored.json"), JSON.stringify(report, null, 2), "utf8");
   writeFileSync(resolve(outDir, "scored.md"), renderMarkdown(report, summary, gate), "utf8");
+  // 生成結果も併記（--in で再採点できるように。judge を直しての再評価が安価になる）。
+  writeFileSync(resolve(outDir, "results.json"), JSON.stringify({ summary, results }, null, 2), "utf8");
 
   printVerdict(gate);
   console.log(`\n出力: ${outDir}\\scored.md / scored.json`);

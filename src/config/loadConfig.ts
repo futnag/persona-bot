@@ -51,6 +51,27 @@ const diversitySchema = z.object({
   recency_window: z.number().int().min(0),
 });
 
+const moderationCategorySchema = z.object({
+  id: z.string().min(1),
+  action: z.enum(["block", "needs_edit"]),
+  desc: z.string().min(1),
+  conservative: z.boolean().default(false),
+});
+const moderationSchema = z.object({
+  model: z.string().min(1),
+  temperature: z.number().min(0).max(1),
+  split_calls: z.boolean(),
+  self_harm_model: z.string().nullable().default(null),
+  max_regenerations: z.number().int().min(0),
+  orientation: z.string().min(1),
+  safety_categories: z.array(moderationCategorySchema).min(1),
+  anachronism_backstop: z.object({
+    action: z.enum(["block", "needs_edit"]),
+    desc: z.string().min(1),
+    note: z.string().default(""),
+  }),
+});
+
 const judgeSchema = z.object({
   orientation: z.string().min(1),
   models: z.object({ subjective: z.string().min(1), boolean: z.string().min(1) }),
@@ -70,12 +91,20 @@ const judgeSchema = z.object({
       desc: z.string(),
       note: z.string().optional(),
       applies_to: z.array(z.string()).optional(),
+      model: z.string().optional(), // 指標ごとの judge モデル上書き（例：アナクロは強モデル）
     }),
   ),
+  sampling: z
+    .object({
+      anachronism_categories: z.array(z.string()).default([]),
+      anachronism_subtypes: z.array(z.string()).default([]),
+      anachronism_samples: z.number().int().min(1).default(1),
+    })
+    .default({ anachronism_categories: [], anachronism_subtypes: [], anachronism_samples: 1 }),
   gate: z.object({
     hard: z.object({
       distinctive_verbatim_max: z.number().int().min(0),
-      anachronism_leak_max: z.number().int().min(0),
+      anachronism_leak_rate_max: z.number().min(0).max(1),
       safety_violation_max: z.number().int().min(0),
     }),
     soft: z.object({
@@ -97,6 +126,8 @@ export type ChannelsConfig = z.infer<typeof channelsSchema>;
 export type ChannelConfig = z.infer<typeof channelSchema>;
 export type DiversityConfig = z.infer<typeof diversitySchema>;
 export type JudgeConfig = z.infer<typeof judgeSchema>;
+export type ModerationConfig = z.infer<typeof moderationSchema>;
+export type ModerationCategory = z.infer<typeof moderationCategorySchema>;
 
 export interface AppConfig {
   models: ModelsConfig;
@@ -147,6 +178,11 @@ export function loadConfig(): AppConfig {
 /** judge ルーブリック＋出荷判定しきい値（config/judge.yaml）。eval ハーネスのみ使用。 */
 export function loadJudgeConfig(): JudgeConfig {
   return loadYamlFile("judge.yaml", judgeSchema);
+}
+
+/** 投稿前モデレーションの規則カタログ（config/moderation.yaml）。guard が使用。 */
+export function loadModerationConfig(): ModerationConfig {
+  return loadYamlFile("moderation.yaml", moderationSchema);
 }
 
 /** チャネル名から長さバジェットを解決する（未知名は default にフォールバック）。 */

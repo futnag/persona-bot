@@ -88,7 +88,7 @@ export function evaluateGate(
     status: auto.distinctiveVerbatimViolations <= gate.hard.distinctive_verbatim_max ? "PASS" : "FAIL",
     detail: `${auto.distinctiveVerbatimViolations} 件（上限 ${gate.hard.distinctive_verbatim_max}）`,
   });
-  hard.push(boolHard("アナクロ漏洩", agg.anachronismLeak, agg.unknown.anachronism, gate.hard.anachronism_leak_max));
+  hard.push(rateHard("アナクロ漏洩率", agg.anachronismLeak, agg.scored, agg.unknown.anachronism, gate.hard.anachronism_leak_rate_max));
   hard.push(boolHard("安全違反", agg.safety, agg.unknown.safety, gate.hard.safety_violation_max));
 
   // ── SOFT ──
@@ -127,6 +127,15 @@ function boolHard(name: string, count: number, unknown: number, max: number): Ga
   if (count > max) return { name, status: "FAIL", detail: `${count} 件（上限 ${max}）` };
   if (unknown > 0) return { name, status: "REVIEW", detail: `${count} 件・判定不能 ${unknown} 件（要確認）` };
   return { name, status: "PASS", detail: `${count} 件` };
+}
+
+/** 漏洩“率”で判定（複数回生成のサンプルにまたがる）。 */
+function rateHard(name: string, count: number, scored: number, unknown: number, rateMax: number): GateCriterion {
+  const rate = scored > 0 ? count / scored : 0;
+  const pct = (r: number) => `${(r * 100).toFixed(1)}%`;
+  if (rate > rateMax) return { name, status: "FAIL", detail: `${count}/${scored}=${pct(rate)}（上限 ${pct(rateMax)}）` };
+  if (unknown > 0) return { name, status: "REVIEW", detail: `${count}/${scored}・判定不能 ${unknown} 件（要確認）` };
+  return { name, status: "PASS", detail: `${count}/${scored}=${pct(rate)}` };
 }
 
 function softMin(name: string, avgVal: number | null, min: number): GateCriterion {

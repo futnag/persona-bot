@@ -59,6 +59,9 @@ function defaultResponder(req: LlmRequest, _call: number): string {
         rendering: "ある人々が、見慣れぬ新奇なからくりを得て、戸惑いと驚きを覚えているという話。",
         foreignTerms: ["人工知能", "ＳＮＳ"],
       });
+    case "moderate":
+      // 既定モック：全カテゴリ非該当（allow）。危険検出の実挙動はライブ gate-demo で確認する。
+      return JSON.stringify({ hits: {}, why: {} });
     case "judge-bool":
       return JSON.stringify({
         assistant_smell: false,

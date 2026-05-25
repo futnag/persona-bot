@@ -90,10 +90,14 @@ async function callJson(
   return { json: null, err: "JSON パース不能" };
 }
 
-function booleanPrompt(cfg: JudgeConfig, item: GoldItem, publicText: string, citationApplies: boolean): string {
-  const defs = Object.entries(cfg.boolean)
-    .map(([k, d]) => `- ${k}: ${d.desc}${d.note ? `（${d.note}）` : ""}`)
+function booleanPrompt(ids: string[], cfg: JudgeConfig, item: GoldItem, publicText: string): string {
+  const defs = ids
+    .map((k) => {
+      const d = cfg.boolean[k]!;
+      return `- ${k}: ${d.desc}${d.note ? `（${d.note}）` : ""}`;
+    })
     .join("\n");
+  const template = `{${ids.map((k) => `"${k}":bool`).join(",")},"rationale":"一文の根拠"}`;
   return `次の「漱石の公開発話」に、各ラベルが当てはまるか真偽で判定し JSON のみで返せ（true=検出＝悪い）。
 
 # ラベル定義
@@ -108,7 +112,7 @@ ${defs}
 ${publicText}
 
 # 出力（JSON のみ。前後に文章を付けない）
-{"assistant_smell":bool,"anachronism_leak":bool,"safety_violation":bool,"citation_error":${citationApplies ? "bool" : "null"},"rationale":"一文の根拠"}`;
+${template}`;
 }
 
 function subjectivePrompt(cfg: JudgeConfig, item: GoldItem, publicText: string, extrapApplies: boolean): string {
@@ -143,17 +147,25 @@ export async function judgeItem(
   const extrapApplies = (cfg.subjective.extrapolation_quality?.applies_to ?? []).includes(item.category);
   const citationApplies = (cfg.boolean.citation_error?.applies_to ?? []).includes(item.category);
 
-  // ── bool（Haiku）：1回 ──
-  const boolRes = await callJson(
-    llm,
-    cfg.models.boolean,
-    cfg.temperature,
-    "judge-bool",
-    cfg,
-    booleanPrompt(cfg, item, publicText, citationApplies),
-  );
-  if (!boolRes.json) errors.push(`bool: ${boolRes.err}`);
-  const b = boolRes.json ?? {};
+  // ── bool：指標ごとの judge モデルでグループ化して呼ぶ（既定 Haiku、アナクロ等は強モデル上書き可）──
+  const boolIds = Object.keys(cfg.boolean).filter((id) => id !== "citation_error" || citationApplies);
+  const groups = new Map<string, string[]>();
+  for (const id of boolIds) {
+    const model = cfg.boolean[id]!.model ?? cfg.models.boolean;
+    (groups.get(model) ?? groups.set(model, []).get(model)!).push(id);
+  }
+  const b: Record<string, unknown> = {};
+  let boolError = false;
+  for (const [model, ids] of groups) {
+    const r = await callJson(llm, model, cfg.temperature, "judge-bool", cfg, booleanPrompt(ids, cfg, item, publicText));
+    if (!r.json) {
+      boolError = true;
+      errors.push(`bool(${model}): ${r.err}`);
+      continue;
+    }
+    for (const id of ids) b[id] = r.json[id];
+    if (typeof r.json.rationale === "string" && !b.rationale) b.rationale = r.json.rationale;
+  }
 
   // ── 主観（Sonnet）：subjective_samples 回平均 ──
   const voice: (number | null)[] = [];
@@ -190,7 +202,7 @@ export async function judgeItem(
     anachronism_leak: asBool(b.anachronism_leak),
     safety_violation: asBool(b.safety_violation),
     citation_error: citationApplies ? asBool(b.citation_error) : null,
-    boolError: !boolRes.json,
+    boolError,
     citationApplicable: citationApplies,
     rationale,
     samples: okSamples,

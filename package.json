@@ -17,7 +17,8 @@
     "fetch-corpus": "tsx scripts/fetch-corpus.ts",
     "eval:dry": "tsx eval/run.ts",
     "eval": "tsx eval/score.ts",
-    "news": "tsx scripts/news-demo.ts"
+    "news": "tsx scripts/news-demo.ts",
+    "gate": "tsx scripts/gate-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.98.0",
