@@ -3,6 +3,7 @@ node_modules/
 dist/
 eval/out/
 *.log
+.claude/
 
 # 逐語ガード用コーパスの本文は重い・PD・再取得可能なのでコミットしない（manifest と README は残す）
 assets/persona/soseki/corpus/*.txt
