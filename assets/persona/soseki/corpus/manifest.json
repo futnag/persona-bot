@@ -1,0 +1,68 @@
+{
+  "note": "逐語ガード用コーパスの取得元台帳。本文(.txt)は .gitignore。再取得は `npm run fetch-corpus`。",
+  "source": "青空文庫（aozora.gr.jp）",
+  "author_card": "000148",
+  "generatedAt": "2026-05-24T02:32:42.227Z",
+  "seed": {
+    "file": "_seed_famous_lines.txt",
+    "note": "オフライン用の distinctive 有名句シード（常時書出し）"
+  },
+  "works": [
+    {
+      "title": "吾輩は猫である",
+      "slug": "wagahai_wa_neko_de_aru",
+      "card": "789",
+      "source_url": "https://www.aozora.gr.jp/cards/000148/files/789_14547.html",
+      "chars": 321203,
+      "fetchedAt": "2026-05-24T02:32:41.630Z"
+    },
+    {
+      "title": "こころ",
+      "slug": "kokoro",
+      "card": "773",
+      "source_url": "https://www.aozora.gr.jp/cards/000148/files/773_14560.html",
+      "chars": 161993,
+      "fetchedAt": "2026-05-24T02:32:41.747Z"
+    },
+    {
+      "title": "草枕",
+      "slug": "kusamakura",
+      "card": "776",
+      "source_url": "https://www.aozora.gr.jp/cards/000148/files/776_14941.html",
+      "chars": 85541,
+      "fetchedAt": "2026-05-24T02:32:41.832Z"
+    },
+    {
+      "title": "三四郎",
+      "slug": "sanshiro",
+      "card": "794",
+      "source_url": "https://www.aozora.gr.jp/cards/000148/files/794_14946.html",
+      "chars": 171477,
+      "fetchedAt": "2026-05-24T02:32:41.920Z"
+    },
+    {
+      "title": "坊っちゃん",
+      "slug": "botchan",
+      "card": "752",
+      "source_url": "https://www.aozora.gr.jp/cards/000148/files/752_14964.html",
+      "chars": 89206,
+      "fetchedAt": "2026-05-24T02:32:41.999Z"
+    },
+    {
+      "title": "それから",
+      "slug": "sorekara",
+      "card": "56143",
+      "source_url": "https://www.aozora.gr.jp/cards/000148/files/56143_50921.html",
+      "chars": 174243,
+      "fetchedAt": "2026-05-24T02:32:42.109Z"
+    },
+    {
+      "title": "門",
+      "slug": "mon",
+      "card": "785",
+      "source_url": "https://www.aozora.gr.jp/cards/000148/files/785_14971.html",
+      "chars": 140830,
+      "fetchedAt": "2026-05-24T02:32:42.226Z"
+    }
+  ]
+}

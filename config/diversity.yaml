@@ -1,0 +1,5 @@
+# 反復抑制・多様化の方法設定（docs/02 §4.1 / docs/04）。
+# 直近 recency_window 回で使った anchor / recurring_motif を、次回は（設問に必要でない限り）避ける。
+# 状態は文脈アセンブラ側にインメモリで持つ（永続記憶は Phase 4）。ペルソナ核は状態を持たない。
+enabled: true
+recency_window: 5

@@ -1,0 +1,12 @@
+# 二段生成の方法設定（docs/02 §2）。
+
+# multi_pass        … 本音 → 意図スペック蒸留 → 建前 を別コールで（既定。トーン汚染を構造的に遮断）
+# single_call_thinking … 1コール＋拡張思考（思考=本音・本文=建前。低コスト）
+mode: multi_pass
+
+# 別コール時の温度。本音はやや高め（率直さ）、建前は声の安定を優先。
+pass1_temperature: 0.9
+pass2_temperature: 0.85
+
+# single_call_thinking 用の拡張思考予算（トークン）
+thinking_budget_tokens: 4000

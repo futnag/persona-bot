@@ -55,3 +55,51 @@
 ## 期待値（正直な前提）
 
 私たちが作るのは「**説得力ある人物像**」であり、本人の蘇生ではない。私的な内面は資料から不定であり、「研究者が会話で見破れない」最上級の忠実性は現状どの技術でも保証できない。狙う水準は「**一般読者が“漱石が居る”と感じ、立場と声が記録と整合し、捏造しない**」——これは到達可能で、本プロジェクトの目的に十分。
+
+---
+
+## 実装の動かし方（Phase 1 / M0–M1）
+
+Node.js + TypeScript（ESM）。実装範囲は **M0（スキャフォールド）＋ M1（ペルソナ核）**。
+ゴール＝「dry-run で `eval/gold/soseki/gold_set.yaml` 全件を生成し、本音（innerMonologue）／建前（publicText）を分離出力できる」。
+
+### セットアップ
+```bash
+npm install
+cp .env.example .env      # ANTHROPIC_API_KEY を設定（無くてもモックで動く）
+npm run fetch-corpus      # 逐語ガード用コーパスを青空文庫から一度だけ取得（PD・ローカル保持）
+```
+
+### 主要コマンド
+| コマンド | 内容 |
+|---|---|
+| `npm run build` / `npm run typecheck` | TypeScript ビルド／型検査 |
+| `npm run test` | 単体テスト（vitest・モックLLM＝トークン消費なし） |
+| `npm run lint` | eslint |
+| `npm run smoke` | LLM スモーク（鍵があればライブ往復、無ければモック） |
+| `npm run fetch-corpus` | 青空文庫から漱石主要作を取得（**ビルド時に一度だけ**／ランタイムWeb検索ではない） |
+| `npm run eval:dry` | dry-run：gold_set 全件を生成し `eval/out/<ts>/` に results.md / results.json |
+| `npm run eval:dry -- --mock` | 強制モック（トークン消費なし）で配線確認 |
+| `npm run eval:dry -- --ids A1,C1` | 一部だけ生成 |
+
+### 構成（実装）
+```
+config/                 共有の方法設定（モデル版・生成モード・逐語ガード閾値）
+assets/persona/soseki/  人物別ドシエ（dossier.yaml）＋ facts/ exemplars/ corpus/
+src/
+  types.ts              データ契約（01§3）
+  llm/                  LLM 抽象（Anthropic直 / モック）
+  config/               設定ロード＋zod検証
+  persona/              ★ペルソナ核：registry・dossier検証・二段生成・index・prompts
+  guard/                逐語ガード（二層・distinctive・メタ認知リトライ）
+  context/              文脈アセンブラ（MVPは事実RAGのみ。period-framing は M3 シーム）
+eval/run.ts             dry-run ランナー
+scripts/                smoke / fetch-corpus
+```
+
+### 設計メモ（実装時の決定）
+- **生成モード既定＝`multi_pass`**（本音→意図スペック→建前を別コールで。`config/generation.yaml` で `single_call_thinking` に切替可）。
+- **モデルは版固定**：生成=`claude-opus-4-7`、judge/モデレーション=`claude-haiku-4-5`（`config/models.yaml`）。dossier/system は prompt caching 対象。
+  - 注：最新世代モデルは `temperature` 非対応のため Anthropic 直経路では送らない（モデル既定に委ねる）。
+- **未実装（シームのみ）**：X連携・実投稿(M5)／完全モデレーションゲート(M4)／period-framing 翻訳器・本格文脈アセンブラ(M3)／ベクトルRAG・Web検索／記憶・感情・関係・複数エージェント。
+- dry-run 既定・実投稿はしない（`DRY_RUN=true`）。

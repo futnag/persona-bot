@@ -1,0 +1,11 @@
+# 出力チャネル別の長さバジェット（docs/01 §3 / docs/02 §2）。
+# 文脈アセンブラがここから outputBudget を解決し GenRequest に注入する。Pass2 が長さ目標に従う。
+# max_chars は「全角換算字数」（X の重み付き計数の近似。CJK/全角=2、半角=1 → 全角換算=重み/2）。
+default: standard
+channels:
+  standard:
+    max_chars: 140 # X 標準＝単発1ツイート。スレッド化しない
+    note: 単発の一ツイートに収める。冗長を削り、要点と落とし所だけ残す。
+  long:
+    max_chars: 800 # X Premium 長文
+    note: 長文可。ただし冗長を避け、密度を保つ。

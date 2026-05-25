@@ -1,0 +1,9 @@
+node_modules/
+.env
+dist/
+eval/out/
+*.log
+
+# 逐語ガード用コーパスの本文は重い・PD・再取得可能なのでコミットしない（manifest と README は残す）
+assets/persona/soseki/corpus/*.txt
+assets/persona/soseki/corpus/*.meta.json

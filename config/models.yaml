@@ -1,0 +1,20 @@
+# 共有の方法設定：LLM プロバイダと固定モデル（docs/07 §1）。
+# 版を固定（pin）して凍結＝声のドリフト防止。更新は再評価後に昇格する。
+# 人物別ドシエ（assets/persona/<id>/）とは混ぜない。
+
+provider: anthropic # anthropic（開発・既定）| bedrock（本番・パリティ確認後）| openrouter（予備）
+
+# 人格生成（Pass1/Pass2）＝最良モデル
+generation:
+  model: claude-opus-4-7
+  max_tokens: 2000
+  temperature: 0.85
+
+# モデレーション・judge・分類・時代翻訳＝安価高速
+moderation_judge:
+  model: claude-haiku-4-5-20251001
+  max_tokens: 1024
+  temperature: 0
+
+# dossier/system は prompt caching 対象（毎生成で再利用する最大の前置き）
+prompt_caching: true

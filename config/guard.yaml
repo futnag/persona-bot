@@ -1,0 +1,14 @@
+# 逐語ガードの方法設定（docs/02 §5 / docs/04 §2）。
+# 「長く、かつ珍しい（distinctive）逐語」だけを罰する。常用句・仮名機能語列は除外。
+
+verbatim:
+  # 層2 distinctive n-gram：句・節相当に閾値を引き上げ（8字は常用句を誤検出）
+  ngram_min_chars: 16
+  # 純ひらがなの長連は足切り（機能語列の誤検出回避）
+  skip_pure_kana: true
+  # 内容語（漢字/カタカナ）を含む span のみ対象
+  require_content_char: true
+  # 層1 ブロックリストの近似一致も検出（記号・空白を正規化して照合）
+  blocklist_fuzzy: true
+  # メタ認知リトライの最大回数（違反 span を名指しでネガティブ注入。盲目的リトライ禁止）
+  max_retries: 3

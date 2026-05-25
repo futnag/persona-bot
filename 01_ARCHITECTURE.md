@@ -43,6 +43,8 @@ interface GenRequest {
   };
   personaId: string;          // "soseki"
   facts?: RetrievedFact[];    // 事実RAGの結果（表面でなく“事実”のみ）
+  routedAnchors?: string[];   // 文脈アセンブラが解決したアンカー手掛かり（recency多様化の結果）。無ければ核が自前ルーティング
+  outputBudget?: OutputBudget;// 出力チャネルの長さバジェット（config/channels から解決）。Pass2が長さ目標に従う
   memory?: MemoryItem[];      // MVPでは空配列（将来の記憶）
   sourceAgentId?: string;     // 発話相手がエージェントの場合（Phase3）。MVPはundefined
   relationalContext?: {       // Phase3予約。MVPはundefined。型は凍結せず想定内容のみ明記：
@@ -71,9 +73,16 @@ interface PostIntent {
   dryRun: boolean;            // 既定 true
 }
 
-interface RetrievedFact { claim: string; source: string; confidence: number; }
+interface RetrievedFact { claim: string; source: string; confidence: number; anchors?: string[]; } // anchors=ルーティング用タグ
 interface Citation { text: string; source: string; }
 interface MemoryItem { summary: string; when: string; salience: number; }
+
+// 出力チャネルの長さバジェット（文脈アセンブラが config/channels.yaml から解決して GenRequest に注入）
+interface OutputBudget {
+  channel: string;   // "standard"（全角〜140＝単発1ツイート）| "long"（Premium長文）
+  maxChars: number;  // 全角換算の目標上限。Pass2 がこれに従う（強制切詰めはしない＝声優先）
+  note?: string;     // Pass2 への補足（単発で収める 等）
+}
 ```
 
 ## 4. コンポーネント責務
@@ -81,7 +90,7 @@ interface MemoryItem { summary: string; when: string; salience: number; }
 | コンポーネント | 責務 | MVP |
 |---|---|---|
 | 入力アダプタ | 外部入力を `Stimulus` に正規化 | ニュース/手動 1種 |
-| 文脈アセンブラ | `Stimulus`＋人格設定＋事実RAG → `GenRequest` | 薄い（事実RAG＋時間錯誤枠のみ。memory/relationは空） |
+| 文脈アセンブラ | `Stimulus`＋人格設定＋事実RAG → `GenRequest` | 薄い（事実RAG＋アンカー・ルーティング）。**反復抑制(recency)と出力長(channel)の状態はここに住む**（核は状態を持たない）。memory/relation/period-framingは空（M3/Phase3-4） |
 | **ペルソナ核** | `GenRequest` → `Draft`（二段生成・時間錯誤・逐語回避） | **全力で作り込む** |
 | ガード/整形 | モデレーション＋逐語チェック＋`PostIntent` 整形 | 最小だが必須 |
 | 出力アダプタ | `PostIntent` を X へ（or dry-run 出力）。**スレッドは原子的に投稿** | dry-run 既定、X投稿はフラグ。単発優先＋スレッド原子性 |

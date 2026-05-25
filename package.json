@@ -1,0 +1,35 @@
+{
+  "name": "persona-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "文豪ペルソナ（夏目漱石）を再現し X に投稿させるボット — Phase 1 MVP（ペルソナ核 / dry-run）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "smoke": "tsx scripts/smoke.ts",
+    "fetch-corpus": "tsx scripts/fetch-corpus.ts",
+    "eval:dry": "tsx eval/run.ts",
+    "eval": "tsx eval/score.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.98.0",
+    "dotenv": "^17.4.2",
+    "yaml": "^2.9.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "eslint": "^10.4.0",
+    "tsx": "^4.22.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.59.4",
+    "vitest": "^4.1.7"
+  }
+}

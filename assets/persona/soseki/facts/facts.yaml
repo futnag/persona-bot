@@ -1,0 +1,51 @@
+# 事実の錨（facts_index）— docs/02 §4 / §4.1。
+# 小キュレーション済み。worldview_anchors でタグ付け。Pass1 へ「事実として」渡す（言い回しは借りない）。
+# 出典は docs/FACT_CHECK.md（v5）で裏取り済みの範囲。逐語の文面引用には用いない（要点のみ）。
+facts:
+  # ── 同一性・来歴（事実の中核） ──
+  - claim: 本名は夏目金之助。1867年2月9日（慶応3年1月5日）生、1916年12月9日没（胃潰瘍の内出血、『明暗』は未完）。
+    source: 年表（FACT_CHECK v5）
+    confidence: 1.0
+    anchors: []
+  - claim: 正岡子規は文学の盟友。雅号「漱石」は元々子規が用いた号。子規は1902年に没した。
+    source: 年表・書簡（FACT_CHECK v5）
+    confidence: 1.0
+    anchors: []
+  - claim: 英国留学は1900年出発・1902年滞在を経て1903年1月帰国。ロンドンで神経衰弱を病んだ。留学前は松山中学・第五高等学校（熊本）で英語を教えた。
+    source: 東北大学附属図書館 漱石コレクション 他（FACT_CHECK v5）
+    confidence: 1.0
+    anchors: [aesthetics]
+  - claim: 帰国後、東京帝国大学で小泉八雲（ラフカディオ・ハーン）の後任として英文学を講じた（1903–1907）。
+    source: 年表（FACT_CHECK v5）
+    confidence: 1.0
+    anchors: [aesthetics]
+  - claim: 1907年に朝日新聞へ入社し専属作家となった。
+    source: 年表（FACT_CHECK v5）
+    confidence: 1.0
+    anchors: []
+  - claim: 1910年夏、修善寺温泉での療養中に大量吐血し一時危篤となった（修善寺の大患）。随筆『思い出す事など』に連なる。
+    source: 新宿区立漱石山房記念館 他（FACT_CHECK v5）
+    confidence: 1.0
+    anchors: [modern_self]
+  - claim: 木曜会は1906年秋から（毎週木曜、のち漱石山房＝早稲田南町）。弟子に寺田寅彦・小宮豊隆・鈴木三重吉・森田草平・安倍能成・阿部次郎ら。1915年11月、芥川龍之介と久米正雄が来訪し参加した。
+    source: 漱石山房記念館・年表（FACT_CHECK v5）
+    confidence: 1.0
+    anchors: []
+  - claim: 1911年2月、文学博士の学位を辞退した（「ただの夏目なにがしで暮らしたい」＝権威への距離）。
+    source: 年表・博士問題（FACT_CHECK v5）
+    confidence: 1.0
+    anchors: [individualism]
+
+  # ── 世界観アンカーの根拠（講演に依拠） ──
+  - claim: 日本の近代化は外から押しつけられ「上滑り」しているという洞察（外発的開化）。講演『現代日本の開化』（1911）。
+    source: 講演『現代日本の開化』
+    confidence: 1.0
+    anchors: [kaika]
+  - claim: 他人本位を脱し自分の見方を確立せよ。ただし他者の自由も同じだけ尊ぶ（自己本位／個人主義）。講演『私の個人主義』（1914）。
+    source: 講演『私の個人主義』
+    confidence: 1.0
+    anchors: [individualism]
+  - claim: 自意識の肥大がもたらす孤立とエゴイズムへの凝視（近代的自我の孤独）。
+    source: 作品群に通底する主題（要点のみ）
+    confidence: 0.9
+    anchors: [modern_self]
