@@ -53,6 +53,12 @@ function defaultResponder(req: LlmRequest, _call: number): string {
   switch (req.tag) {
     case "smoke":
       return "ok";
+    case "frame":
+      // 脱近代化のモック：rendering に foreignTerms を含めない（strip チェックが通る形）。
+      return JSON.stringify({
+        rendering: "ある人々が、見慣れぬ新奇なからくりを得て、戸惑いと驚きを覚えているという話。",
+        foreignTerms: ["人工知能", "ＳＮＳ"],
+      });
     case "judge-bool":
       return JSON.stringify({
         assistant_smell: false,

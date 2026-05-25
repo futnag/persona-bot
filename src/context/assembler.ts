@@ -3,6 +3,14 @@ import type { ChannelsConfig, DiversityConfig } from "../config/loadConfig.js";
 import { resolveChannel } from "../config/loadConfig.js";
 import type { Dossier } from "../persona/dossierSchema.js";
 import { retrieveFacts, scoreAnchors } from "../persona/indexes.js";
+import type { LlmClient } from "../llm/types.js";
+import { frameStimulus } from "./periodFraming.js";
+
+/** 時代翻訳器（period-framing）。未指定なら framing を行わない（gold_set 等は非フレーミング）。 */
+export interface Framer {
+  llm: LlmClient;
+  model: string;
+}
 
 /**
  * 文脈アセンブラ（docs/01 §4 / docs/02 §4.1 / docs/04）。
@@ -34,14 +42,22 @@ export class ContextAssembler {
     private readonly facts: RetrievedFact[],
     private readonly channels: ChannelsConfig,
     private readonly diversity: DiversityConfig,
+    private readonly framer?: Framer,
   ) {}
 
-  build(stimulus: Stimulus, opts: BuildOptions = {}): GenRequest {
+  async build(stimulus: Stimulus, opts: BuildOptions = {}): Promise<GenRequest> {
+    // ルーティング・事実RAGは生 content で行う（アンカーIDは安全。Pass1 が見る本文だけ framed）。
     const routedAnchors = this.routeWithDiversity(stimulus.content);
     const facts = retrieveFacts(stimulus.content, routedAnchors, this.facts);
     const { channel, maxChars, note } = resolveChannel(this.channels, opts.channel);
-
     const taskHint = this.composeTaskHint(opts.taskHint);
+
+    // 時代翻訳（period-framing）：現代ニュースのみ。生 stimulus は保持し、Pass1 は rendering を優先参照。
+    let framed: GenRequest["framedStimulus"];
+    if (this.framer && stimulus.kind === "news") {
+      const f = await frameStimulus(this.framer.llm, this.framer.model, stimulus);
+      if (f) framed = { rendering: f.rendering, ...(f.foreignTerms.length ? { foreignTerms: f.foreignTerms } : {}) };
+    }
 
     const req: GenRequest = {
       stimulus,
@@ -50,8 +66,9 @@ export class ContextAssembler {
       routedAnchors,
       outputBudget: { channel, maxChars, ...(note ? { note } : {}) },
       memory: [], // 将来のエピソード記憶（Phase 4）。今は空。
-      // framedStimulus は M3。sourceAgentId / relationalContext / presentParticipants は Phase 3 予約。
+      // sourceAgentId / relationalContext / presentParticipants は Phase 3 予約。
     };
+    if (framed) req.framedStimulus = framed;
     if (taskHint) req.taskHint = taskHint;
     return req;
   }

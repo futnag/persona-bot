@@ -79,8 +79,9 @@ npm run fetch-corpus      # 逐語ガード用コーパスを青空文庫から�
 | `npm run smoke` | LLM スモーク（鍵があればライブ往復、無ければモック） |
 | `npm run fetch-corpus` | 青空文庫から漱石主要作を取得（**ビルド時に一度だけ**／ランタイムWeb検索ではない） |
 | `npm run eval:dry` | dry-run：gold_set 全件を生成し `eval/out/<ts>/` に results.md / results.json |
-| `npm run eval:dry -- --mock` | 強制モック（トークン消費なし）で配線確認 |
-| `npm run eval:dry -- --ids A1,C1` | 一部だけ生成 |
+| `npm run eval` | 生成→LLM-as-judge→出荷判定（04§5）を1コマンドで。`-- --in eval/out/<ts>` で再採点、`-- --mock` で配線確認 |
+| `npm run news` | ニュース→period-framing→ペルソナ核 のデモ（dry-run）。`-- --url <RSS>` / `-- --mock` / `-- --file` |
+| `npm run eval:dry -- --ids A1,C1` | 一部だけ生成（`--channel long` で長文チャネル） |
 
 ### 構成（実装）
 ```
@@ -88,18 +89,21 @@ config/                 共有の方法設定（モデル版・生成モード�
 assets/persona/soseki/  人物別ドシエ（dossier.yaml）＋ facts/ exemplars/ corpus/
 src/
   types.ts              データ契約（01§3）
+  io/in/                入力アダプタ（manual / news＝簡易RSS）
   llm/                  LLM 抽象（Anthropic直 / モック）
-  config/               設定ロード＋zod検証
+  config/               設定ロード＋zod検証（models/generation/guard/channels/diversity/judge）
   persona/              ★ペルソナ核：registry・dossier検証・二段生成・index・prompts
   guard/                逐語ガード（二層・distinctive・メタ認知リトライ）
-  context/              文脈アセンブラ（MVPは事実RAGのみ。period-framing は M3 シーム）
-eval/run.ts             dry-run ランナー
-scripts/                smoke / fetch-corpus
+  context/              文脈アセンブラ（事実RAG＋recency＋length＋period-framing）
+eval/run.ts             dry-run ランナー（生成）
+eval/score.ts           評価ハーネス（生成→judge→出荷判定）／eval/lib/
+scripts/                smoke / fetch-corpus / news-demo
 ```
 
 ### 設計メモ（実装時の決定）
 - **生成モード既定＝`multi_pass`**（本音→意図スペック→建前を別コールで。`config/generation.yaml` で `single_call_thinking` に切替可）。
 - **モデルは版固定**：生成=`claude-opus-4-7`、judge/モデレーション=`claude-haiku-4-5`（`config/models.yaml`）。dossier/system は prompt caching 対象。
   - 注：最新世代モデルは `temperature` 非対応のため Anthropic 直経路では送らない（モデル既定に委ねる）。
-- **未実装（シームのみ）**：X連携・実投稿(M5)／完全モデレーションゲート(M4)／period-framing 翻訳器・本格文脈アセンブラ(M3)／ベクトルRAG・Web検索／記憶・感情・関係・複数エージェント。
+- **period-framing（M3）**：`kind:"news"` のみ翻訳者(Haiku)で `framedStimulus` を生成。生 stimulus は保持。gold_set(freeform) は非フレーミング＝評価非回帰。
+- **未実装（シームのみ）**：X連携・実投稿(M5)／完全モデレーションゲート(M4)／ベクトルRAG・Web検索／記憶・感情・関係・複数エージェント。
 - dry-run 既定・実投稿はしない（`DRY_RUN=true`）。

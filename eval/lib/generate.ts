@@ -137,7 +137,8 @@ export async function generateAll(
     const buildOpts: { taskHint?: string; channel?: string } = {};
     if (TASK_HINT[item.category]) buildOpts.taskHint = TASK_HINT[item.category];
     if (opts.channel) buildOpts.channel = opts.channel;
-    const req = assembler.build(stimulus, buildOpts);
+    // gold_set は kind:"freeform"＋framer 未注入＝非フレーミング（M2 ベースラインと非回帰）。
+    const req = await assembler.build(stimulus, buildOpts);
     const trace: GenTrace = {};
 
     let result: GenItemResult;

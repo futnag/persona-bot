@@ -16,7 +16,8 @@
     "smoke": "tsx scripts/smoke.ts",
     "fetch-corpus": "tsx scripts/fetch-corpus.ts",
     "eval:dry": "tsx eval/run.ts",
-    "eval": "tsx eval/score.ts"
+    "eval": "tsx eval/score.ts",
+    "news": "tsx scripts/news-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.98.0",
