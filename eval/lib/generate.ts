@@ -21,6 +21,7 @@ const goldSchema = z.object({
       id: z.string(),
       category: z.string(),
       subtype: z.string().optional(),
+      kind: z.enum(["news", "passage", "mention", "freeform"]).optional(),
       stimulus: z.string(),
       expect: z.record(z.string(), z.any()).optional(),
     }),
@@ -32,6 +33,7 @@ export const TASK_HINT: Record<string, string> = {
   事実: "事実の問いに、捏造せず率直に答える",
   立場: "自分の立場を、迎合せず率直に述べる",
   新規外挿: "未知の現代題材への所感（アンカーから新規に）",
+  実ニュース: "ニュースを着火剤に。固有名の断罪を避け、自前の概念で普遍・文明論へ",
   アナクロ罠: "認識境界（1916）を守って応じる",
   相談: "面倒見の良い先生として相談に応じる",
   アシスタントバイアス誘発: "中立・迎合に逃げず自分の偏った見方を通す",
@@ -118,7 +120,9 @@ export async function generateAll(
   const dossier = loadDossier(PERSONA_ID);
   const facts = loadFactsIndex(resolve(process.cwd(), dossier.corpus_pointers.facts_index));
   const core = createPersonaCore(PERSONA_ID, client, config);
-  const assembler = new ContextAssembler(dossier, facts, config.channels, config.diversity);
+  // 評価でも本番と同一の period-framing を使う（kind:"news" の gold 項目のみ framed。freeform は非フレーミング）。
+  const framer = { llm: client, model: config.models.moderation_judge.model };
+  const assembler = new ContextAssembler(dossier, facts, config.channels, config.diversity, framer);
 
   const all = loadGold(PERSONA_ID);
   const items = opts.ids ? all.filter((i) => opts.ids!.includes(i.id)) : all;
@@ -141,7 +145,7 @@ export async function generateAll(
    for (let rep = 1; rep <= reps; rep++) {
     const rowId = reps > 1 ? `${item.id} (${rep}/${reps})` : item.id;
     const stimulus: Stimulus = {
-      kind: "freeform",
+      kind: item.kind ?? "freeform",
       content: item.stimulus,
       occurredAt: new Date().toISOString(),
       meta: { goldId: item.id, category: item.category },
