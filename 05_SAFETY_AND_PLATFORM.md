@@ -75,6 +75,28 @@
 - **アラート**：投稿失敗・LLM/X API異常・モデレーション block 急増を通知。
 - **スレッド部分失敗の扱い**：X API は DELETE もレート制限が厳しいため、自動ロールバック削除は当てにしない。**第一策は「未完マーク＋アラート＋停止（キルスイッチ連動）」**、削除はレート余裕時のみのベストエフォート（`01` §8-5）。
 
+### M5 実装（A/B 運用・C は無効化）
+
+- **承認キュー**：`IApproval`（抽象）＋ `DiscordApproval`（webhook で候補 embed 投稿 → Bot が ✅❌🛑 初期付与 → 30 秒間隔の REST ポーリング・**Bot 自身のリアクションは必ず除外**・1 時間 timeout）。テスト用 `MockApproval`。
+- **Killswitch**：`IKillswitch`（抽象）＋ `FileKillswitch`（ローカル：`.killswitch` の存在で ON）。**事前チェック＋承認後の race 再チェック**で確実に投稿を遮断。`🛑` リアクションでも ON。
+- **監査ログ**：`IAuditLog`（抽象）＋ `SqliteAuditLog`（`better-sqlite3`・WAL）＋ `MirroringAuditLog`（block/kill/post 失敗/成功を Discord webhook へミラー。`mirror_success` で成功通知も切替）。phase は `generation/gate/approval/killswitch/post/delete/error`。
+- **X クライアント**：`IXClient` ＋ `XClient`（`twitter-api-v2`・OAuth1.0a・冪等キー）／`MockXClient`（dryRun/テスト・部分失敗シナリオを模擬）。
+- **C 昇格**：`IKillswitch` / `IAuditLog` を SSM / RDS 実装に差し替え（インターフェース不変）。コードは入れているが、**`xConfig.autonomous=false` を運用上厳守**。
+
+### 運用ランブック（事故対応の手順）
+
+| 状況 | アクション |
+|---|---|
+| 不適切な候補が承認 UI に出た | Discord で ❌ → audit に skip 記録（投稿なし） |
+| 緊急停止（全投稿を即時止める） | `npm run kill -- --reason "..."`、または承認 UI で 🛑 |
+| 再開 | `npm run unkill` |
+| 誤投稿の削除 | `npm run delete -- <postId>`（X 資格情報が必要） |
+| 監査ログ閲覧 | `npm run audit -- --tail 50` |
+| スレッド部分失敗 | **未完マーク＋killswitch 自動 ON**＋ベストエフォート rollback。`unkill` で再開する前に原因を確認 |
+| 検査自体が失敗（LLM/Discord エラー） | fail-closed＝block して停止。`audit` で原因を追跡し復旧後に再実行 |
+
+詳細な初回セットアップ（X 開発者ポータル、Discord webhook + Bot、Intent と権限、OAuth1.0a User Tokens 発行）は README ランブック参照。
+
 ## 8. 非交渉チェックリスト（出荷ゲート）
 
 - [ ] パロディ/再現・bot 明示がプロフィールにある

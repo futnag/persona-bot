@@ -1,0 +1,20 @@
+# Discord 承認キューの設定（docs/05・docs/06 M5）。
+# 候補は webhook で embed 投稿 → Bot が ✅❌🛑 を初期付与 → REST ポーリングで他ユーザーの反応を検出。
+
+webhook_url_env: DISCORD_WEBHOOK_URL # 候補投稿用 webhook（embed）。?wait=true を付けて message_id を取得
+bot_token_env: DISCORD_BOT_TOKEN # リアクション読取の Bot Token（webhook では読取不可）
+channel_id_env: DISCORD_CHANNEL_ID # webhook 投稿先チャンネル ID（ポーリング対象）
+
+reactions:
+  approve: "✅"
+  reject: "❌"
+  kill: "🛑"
+
+# 1 時間で自動 skip（reject 相当）。30 秒間隔ポーリング＝ レート消費を抑える。
+timeout_sec: 3600
+poll_interval_sec: 30
+
+# embed 表示
+embed:
+  color: 0x55aaff
+  footer: "再現bot（dry-run／承認後のみ実投稿）"

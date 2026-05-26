@@ -18,15 +18,24 @@
     "eval:dry": "tsx eval/run.ts",
     "eval": "tsx eval/score.ts",
     "news": "tsx scripts/news-demo.ts",
-    "gate": "tsx scripts/gate-demo.ts"
+    "gate": "tsx scripts/gate-demo.ts",
+    "post:manual": "tsx scripts/post-manual.ts",
+    "cron": "tsx scripts/cron-tick.ts",
+    "kill": "tsx scripts/kill.ts",
+    "unkill": "tsx scripts/unkill.ts",
+    "delete": "tsx scripts/delete-post.ts",
+    "audit": "tsx scripts/audit-tail.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.98.0",
+    "better-sqlite3": "^12.10.0",
     "dotenv": "^17.4.2",
+    "twitter-api-v2": "^1.29.0",
     "yaml": "^2.9.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^25.9.1",
     "eslint": "^10.4.0",
     "tsx": "^4.22.3",

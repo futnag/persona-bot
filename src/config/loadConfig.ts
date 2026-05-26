@@ -129,6 +129,68 @@ export type JudgeConfig = z.infer<typeof judgeSchema>;
 export type ModerationConfig = z.infer<typeof moderationSchema>;
 export type ModerationCategory = z.infer<typeof moderationCategorySchema>;
 
+// ── M5: X / Discord / RSS ────────────────────────────────────────────────
+const xConfigSchema = z.object({
+  dryRun: z.boolean(),
+  autonomous: z.boolean(),
+  mirror_success: z.boolean().default(true),
+  length_preflight: z.object({
+    enabled: z.boolean(),
+    channel: z.string().min(1),
+  }),
+  oauth: z.object({
+    consumer_key_env: z.string().min(1),
+    consumer_secret_env: z.string().min(1),
+    access_token_env: z.string().min(1),
+    access_secret_env: z.string().min(1),
+  }),
+  retry: z.object({
+    max_attempts: z.number().int().min(1),
+    base_backoff_ms: z.number().int().min(0),
+  }),
+  killswitch_recheck_before_post: z.boolean(),
+  account: z.object({
+    display_name: z.string().min(1),
+    handle_env: z.string().min(1),
+    notes: z.string().optional(),
+  }),
+});
+
+const discordConfigSchema = z.object({
+  webhook_url_env: z.string().min(1),
+  bot_token_env: z.string().min(1),
+  channel_id_env: z.string().min(1),
+  reactions: z.object({
+    approve: z.string().min(1),
+    reject: z.string().min(1),
+    kill: z.string().min(1),
+  }),
+  timeout_sec: z.number().int().min(1),
+  poll_interval_sec: z.number().int().min(1),
+  embed: z.object({
+    color: z.number().int(),
+    footer: z.string(),
+  }),
+});
+
+const rssConfigSchema = z.object({
+  default_profile: z.string().min(1),
+  max_items_per_feed: z.number().int().min(1),
+  profiles: z.record(
+    z.string(),
+    z.object({
+      feeds: z
+        .array(z.object({ name: z.string().min(1), url: z.string().url() }))
+        .default([]),
+      avoid_keywords: z.array(z.string()).default([]),
+    }),
+  ),
+});
+
+export type XConfig = z.infer<typeof xConfigSchema>;
+export type DiscordConfig = z.infer<typeof discordConfigSchema>;
+export type RssConfig = z.infer<typeof rssConfigSchema>;
+
 export interface AppConfig {
   models: ModelsConfig;
   generation: GenerationConfig;
@@ -183,6 +245,21 @@ export function loadJudgeConfig(): JudgeConfig {
 /** 投稿前モデレーションの規則カタログ（config/moderation.yaml）。guard が使用。 */
 export function loadModerationConfig(): ModerationConfig {
   return loadYamlFile("moderation.yaml", moderationSchema);
+}
+
+/** M5：X 出力アダプタの設定（config/x.yaml）。 */
+export function loadXConfig(): XConfig {
+  return loadYamlFile("x.yaml", xConfigSchema);
+}
+
+/** M5：Discord 承認キューの設定（config/discord.yaml）。 */
+export function loadDiscordConfig(): DiscordConfig {
+  return loadYamlFile("discord.yaml", discordConfigSchema);
+}
+
+/** M5：B phase RSS の設定（config/rss.yaml）。 */
+export function loadRssConfig(): RssConfig {
+  return loadYamlFile("rss.yaml", rssConfigSchema);
 }
 
 /** チャネル名から長さバジェットを解決する（未知名は default にフォールバック）。 */

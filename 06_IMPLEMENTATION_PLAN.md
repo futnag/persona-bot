@@ -71,18 +71,30 @@
 - 危険サンプル（中傷・自傷助長・誤情報・アナクロ）を**確実に block**。
 - すべての出力が guard を通過（バイパス経路が存在しない）。
 
-## M5. 出力アダプタ（X）と実投稿（最後）
+## M5. 出力アダプタ（X）＋承認キュー＋段階ロールアウト
 
-**タスク**
-- `src/io/out/x`：X API v2 クライアント（投稿）。**既定 dry-run**、実投稿は `DRY_RUN=false` ＋明示フラグ。
-- **スレッド原子性**：単発優先。スレッド時は事前レート確認＋各 tweet ID 記録＋**冪等キー**。部分失敗の第一策は**未完マーク＋アラート＋停止（キルスイッチ連動）**、自動削除は**レート余裕時のみのベストエフォート**（DELETE もレート制限が厳しいため。`01` §8-5）。
-- ストア：`since_id`・投稿ログ（personaId別、SQLite/Supabase or RDS）。
-- プロフィールのパロディ/bot 明示（手順をREADME化）。
+**実装範囲（A/B のみ。C は無効化フラグで実装）**
+- **X クライアント**（`src/io/out/x`）：`twitter-api-v2`（OAuth1.0a User Context）で投稿/削除。
+  - **冪等キー**（インメモリ）で二重投稿防止。
+  - **スレッド原子性**（`01` §8-5）：単発優先／部分失敗の第一策＝**未完マーク＋停止（killswitch 連動）**、削除は**レート余裕時のみベストエフォート**。
+  - **dryRun フラグ**で `MockXClient` 切替（既定 true・実投稿は明示）。
+  - **長さプリフライト**：`channels.yaml` 上限超過時は `toPostIntent` がスレッド分割。
+- **承認キュー**（`src/approval`）：`IApproval` 抽象 + `DiscordApproval`（webhook 候補投稿 → Bot が ✅❌🛑 を初期付与 → REST ポーリング・**Bot 自身のリアクションは除外**・**30 秒間隔**・1 時間 timeout）+ `MockApproval`。
+- **Killswitch**（`src/safety/killswitch`）：`IKillswitch` 抽象 + `FileKillswitch`（`.killswitch` ファイル）+ `InMemoryKillswitch`（テスト）。**事前チェック ＋ 承認後 race 再チェック**で必ず投稿を遮断。
+- **監査ログ**（`src/store/audit`）：`IAuditLog` 抽象 + `SqliteAuditLog`（`better-sqlite3`）+ `MirroringAuditLog`（Discord ミラー：block/kill/post 失敗/成功）+ `InMemoryAuditLog`（テスト）。
+- **パイプライン統合**（`src/pipeline.ts`）：`runFullFlow(stimulus, opts, deps)` = build → core → postGate → audit → 承認 → killswitch 再チェック → X 投稿 → audit。**全出力がこの一本道を通る**。
+- **CLI**：`post:manual`（A）／`cron`（B）／`kill`／`unkill`／`delete`／`audit`。
+- **設定**：`config/x.yaml`（dryRun・autonomous・mirror_success・length_preflight・OAuth env 名・killswitch_recheck_before_post 等）／`config/discord.yaml`（webhook/Bot/Channel env 名・reactions・timeout/poll 間隔・embed メタ）／`config/rss.yaml`（B プロファイル・avoid_keywords）。
+- **C（自律投稿）はコードのみ・既定 false**。`xConfig.autonomous=false` を運用上厳守。
 
-**受け入れ基準**
-- dry-run で投稿ペイロードを確認 → `04` 出荷判定合格 → `05` チェックリスト全項目 →（初期は）人手承認 → **初の実投稿（1件）**。
-- **スレッド投稿が all-or-nothing**：部分失敗時に壊れたスレッドが残らない（**第一策＝未完マーク＋通知＋停止**、削除はレート余裕時のみ）、再試行で二重投稿しない（冪等キー）。
-- 実投稿前に人手最終確認のステップがある。
+**受け入れ基準（M5）**
+- `build/typecheck/lint/test` 緑。Discord ポーリングの **Bot ID 除外**を単体テストで担保（`approval/discord.test.ts`）。
+- **dry-run e2e**（X モック）：`npm run post:manual --` で stimulus → 生成 → ゲート → 承認 → killswitch → MockXClient.post → audit が記録されるところまで一気通貫。
+- **killswitch ON 時**：投稿経路が必ず止まり、audit に `killswitch=blocked` ＋ Discord ミラー（モック）が呼ばれる。
+- **承認後 race**：承認後に killswitch ON → 投稿前再チェックで止まる（pipeline.m5.test）。
+- **スレッド部分失敗**：未完マーク＋停止＋ベストエフォート rollback（mock 試験）。
+- ランブック（README）に①X Read and Write 権限、②Discord Bot Intent と権限、③OAuth1.0a User Tokens 発行手順を明記。
+- **ここで停止し報告**。実投稿は行わない（**初回投稿の儀**はユーザー同伴）。
 
 ---
 

@@ -115,3 +115,20 @@ interface LlmClient {
 ```
 
 Phase 2 以降：読み取り（メンション/ハッシュタグのポーリング）を追加、本番LLMをBedrockへ（パリティ確認後）、記憶/関係性を文脈アセンブラに接続、複数人物へ。
+
+## 10. ホスティング段階と実装差替（M5・A/B → C）
+
+M5 は**ローカル運用前提**（手元 cron／PowerShell・launchd）で A/B を回す。C（自律投稿）はコードを入れて**フラグ無効**で保留し、運用熟成後に AWS へ移行する。
+
+| レイヤ | A/B（手元・現状） | C（AWS 昇格時） |
+|---|---|---|
+| スケジューラ | crontab / launchd / Task Scheduler | EventBridge Scheduler |
+| 実行 | `npm run cron`（Node プロセス） | Lambda（コンテナ） / ECS Fargate |
+| Killswitch | `FileKillswitch`（`.killswitch`） | `SsmKillswitch`（SSM Parameter） |
+| 監査ログ | `SqliteAuditLog`（`better-sqlite3`） | `RdsAuditLog`（RDS PostgreSQL） |
+| 承認 UI | Discord webhook + Bot | 同じ（または Slack 等） |
+| X | `twitter-api-v2`（OAuth1.0a） | 同じ |
+
+**インターフェース抽象**（`IKillswitch` / `IAuditLog` / `IApproval` / `IXClient`）により、C 昇格時はファクトリの差替のみで実装が切り替わる（呼び出し側＝`runFullFlow` は不変）。
+
+C 昇格の前提：A/B が一定期間事故 0／承認率と却下理由の傾向確認／AWS 側の監視・アラート・キルスイッチが整備済み。詳細は `05` 運用ランブック。

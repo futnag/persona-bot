@@ -105,5 +105,89 @@ scripts/                smoke / fetch-corpus / news-demo
 - **モデルは版固定**：生成=`claude-opus-4-7`、judge/モデレーション=`claude-haiku-4-5`（`config/models.yaml`）。dossier/system は prompt caching 対象。
   - 注：最新世代モデルは `temperature` 非対応のため Anthropic 直経路では送らない（モデル既定に委ねる）。
 - **period-framing（M3）**：`kind:"news"` のみ翻訳者(Haiku)で `framedStimulus` を生成。生 stimulus は保持。gold_set(freeform) は非フレーミング＝評価非回帰。
-- **未実装（シームのみ）**：X連携・実投稿(M5)／完全モデレーションゲート(M4)／ベクトルRAG・Web検索／記憶・感情・関係・複数エージェント。
+- **投稿前ゲート（M4）**：独立モデレーション（Haiku・temp0）＋アナクロ・バックストップ＋逐語再チェック。fail-closed。自傷は最保守。
+- **M5（投稿パイプライン）**：A=手動／B=日次 cron。**承認キュー（Discord webhook+Bot リアクション）→ killswitch 再チェック→ X投稿→ 監査**を `runFullFlow` に統合。**全インターフェース抽象**（IXClient/IApproval/IKillswitch/IAuditLog）で C 昇格時に AWS（Lambda+EventBridge+SSM+RDS）へ差替可能。**C（自律投稿）はコードのみ・既定 false**。
+- **未実装**：X 読み取り（Phase 2）／第2人物（M5 稼働後）／ベクトルRAG／記憶・感情・関係・複数エージェント。
+
+---
+
+## ランブック（M5：A/B 運用・初回投稿・事故対応）
+
+> dry-run 既定。実投稿は明示フラグ＋承認後のみ。**初回投稿の儀**はユーザーと同伴で行う。
+
+### 0. 設計の要点（落とし穴3つ）
+1. **X アプリは「Read and Write」権限が必須**（投稿可能なユーザーアクセストークンを発行できる権限）。デフォルト Read-only では `tweet.write` で 403。
+2. **Discord Bot の Intent と権限**：Application → Bot タブで **`Guilds` + `GuildMessageReactions` Intent を ON**。サーバー追加時は権限 `Read Messages/View Channels`・`Add Reactions`・`Read Message History`。Webhook（候補投稿）と Bot（リアクション読取）は**別物**で両方必要。
+3. **OAuth 1.0a User Tokens の発行**：X Developer Portal → Project → App → "Keys and tokens"。**Access Token & Secret を “User authentication settings” で生成**（OAuth 1.0a User Context を有効化）。アプリの API Key / API Secret（Consumer）と合わせて計 4 つを `.env` に。
+
+### 1. X 側セットアップ
+1. 専用 X アカウントを作成。**表示名「【再現bot】夏目漱石」**、ハンドルは `X_HANDLE` に揃える（既定 `soseki_recall_bot`）。
+2. プロフィール（bio）に**「再現／シミュレーション・自動投稿・故人・本人ではない・リプライ不可」**を明記。アイコンは様式化画像（実写・本人と誤認させる画像を避ける）。
+3. [X Developer Portal](https://developer.twitter.com/) で Free ティアの Project + App を作成し、**Read and Write** 権限へ。
+4. "Keys and tokens" で API Key/Secret と **Access Token/Secret（User Context）** を生成し `.env` に：
+   ```env
+   X_API_KEY=...
+   X_API_SECRET=...
+   X_ACCESS_TOKEN=...
+   X_ACCESS_SECRET=...
+   X_HANDLE=soseki_recall_bot
+   ```
+
+### 2. Discord 側セットアップ
+1. Discord サーバー（自分専用で可）の任意チャンネルで **webhook を作成** → URL を `DISCORD_WEBHOOK_URL` に。チャンネル ID（開発者モードで右クリック「IDをコピー」）を `DISCORD_CHANNEL_ID` に。
+2. [Discord Developer Portal](https://discord.com/developers/applications) で Application 作成 → Bot タブで Token を生成（`DISCORD_BOT_TOKEN`）。
+3. **Bot の Intents**：`Privileged Gateway Intents` で **`GuildMessageReactions` ON**（`Guilds` は既定 ON）。本実装は REST ポーリングなので Gateway 接続は不要だが、Intent の許可がないと API がリアクションを返さない場合がある。
+4. OAuth2 → URL Generator → Scope `bot` ＋ 権限 `Read Messages/View Channels`・`Add Reactions`・`Read Message History` で招待 URL を作り、対象サーバーに Bot を追加。
+
+### 3. 環境
+`.env.example` を `.env` へコピーし、上記キーを埋める。**最低限の必須**：
+- LLM：`ANTHROPIC_API_KEY`
+- 実投稿時のみ：X の 4 つ
+- 承認 UI を実 Discord で使うとき：`DISCORD_WEBHOOK_URL` / `DISCORD_BOT_TOKEN` / `DISCORD_CHANNEL_ID`
+
+### 4. 初回起動（**実投稿しない・dry-run のみ**）
+```bash
+# (a) 配線確認：LLM もモック、承認もモック approve。MockXClient で “mock_1” が出れば OK。
+npm run post:manual -- --news "テスト見出し" --mock-approval approve --mock-llm
+
+# (b) Discord 承認 UI 確認（実 webhook へ embed が出るが、X 投稿は dryRun=true なので実投稿しない）
+# DISCORD_* を .env に入れた状態で
+npm run post:manual -- --news "夏の終わりの空"
+# → Discord に embed が届く。✅ を押すと MockXClient.post（dryRun:true）で完走。
+# → ❌ で skip、🛑 で killswitch ON（投稿せず）。
+
+# (c) 監査ログを見る
+npm run audit -- --tail 20
+```
+
+### 5. ⚠ 「初回投稿の儀」（実投稿）— ユーザー同伴で
+1. `config/x.yaml` の `dryRun: true` のまま、`.env` に X 4 キーを入れて (b) を実行し、Discord 承認 UI を確認。
+2. ユーザー同伴の上で、`npm run post:manual -- --news "..." --post`（または `config/x.yaml` を一時 `dryRun: false`）。
+3. 実投稿後、Discord に成功通知（監査ミラー）。
+
+### 6. 事故対応
+| 状況 | コマンド |
+|---|---|
+| **緊急停止**（全投稿を即時止める） | `npm run kill -- --reason "事故対応"` |
+| 再開 | `npm run unkill` |
+| **誤投稿の削除** | `npm run delete -- <postId>` |
+| 監査ログ閲覧 | `npm run audit -- --tail 50` |
+
+🛑 リアクションでも killswitch が ON になる（Discord 承認 UI から）。一度 ON にすると、明示 `unkill` するまで全 phase 投稿パスが止まる（事前 + 承認後の race 再チェックも両方）。
+
+### 7. B phase（日次 cron）
+`config/rss.yaml` の `profiles.<name>.feeds` を有効化（既定はコメントアウト＝誤発火防止）。`avoid_keywords` で政治/賭博/スポーツ等の偏重を除外。
+crontab 例（毎日 12:00 JST）：
+```cron
+0 12 * * *  cd /path/to/persona-bot && /usr/local/bin/npm run cron >> /var/log/persona-bot.log 2>&1
+```
+
+### 8. C（自律投稿）昇格条件
+**コードは入れているが、`config/x.yaml.autonomous: false` のまま運用**。次がすべて満たされたら検討：
+- A/B を **N 日**以上、事故 0（killswitch ON 0回 / 削除 0回 / モデレーション block 急増なし）。
+- 承認率がしきい値以上で、reject の理由が systematic でない。
+- AWS 側のインフラ（SSM Killswitch / RDS 監査ログ / EventBridge cron / 監視・アラート）が整備済み。
+
+C 昇格時は `IKillswitch` / `IAuditLog` の実装を SSM / RDS に差し替え（インターフェースは不変）。
+
 - dry-run 既定・実投稿はしない（`DRY_RUN=true`）。

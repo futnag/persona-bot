@@ -93,7 +93,10 @@ interface OutputBudget {
 | 文脈アセンブラ | `Stimulus`＋人格設定＋事実RAG → `GenRequest` | 事実RAG＋アンカー・ルーティング＋**period-framing（news のみ・翻訳者=Haiku）**。**反復抑制(recency)と出力長(channel)の状態はここに住む**（核は状態を持たない）。memory/relationは空（Phase3-4） |
 | **ペルソナ核** | `GenRequest` → `Draft`（二段生成・時間錯誤・逐語回避） | **全力で作り込む** |
 | ガード/整形 | モデレーション＋逐語チェック＋`PostIntent` 整形 | **実装済**：投稿前ゲート（独立Haikuモデレーション＋逐語＋アナクロ・バックストップ、fail-closed）＋`PostIntent`整形。`src/pipeline.ts` で全出力が通過（バイパス無し）。block→再生成(最大N)→不通過はハードblock＋アラート |
-| 出力アダプタ | `PostIntent` を X へ（or dry-run 出力）。**スレッドは原子的に投稿** | dry-run 既定、X投稿はフラグ。単発優先＋スレッド原子性 |
+| 承認キュー | 候補を人手に提示し allow/block/kill/timeout を返す | **実装済（M5）**：`IApproval` 抽象 ＋ Discord 実装（webhook + Bot ポーリング・**Bot 自身のリアクションは除外**・1h timeout）＋ Mock |
+| Killswitch | 全投稿前の最後の砦 | **実装済（M5）**：`IKillswitch` 抽象 ＋ File 実装（ローカル）。**事前＋承認後 race 再チェック**で必ず遮断。C 昇格時に SSM へ差替 |
+| 監査ログ | 全 phase のイベントを永続化＋ミラー | **実装済（M5）**：`IAuditLog` 抽象 ＋ SQLite 実装＋Discord ミラー（block/kill/post失敗/成功）。C 昇格時に RDS へ差替 |
+| 出力アダプタ | `PostIntent` を X へ（or dry-run 出力）。**スレッドは原子的に投稿** | **実装済（M5）**：`IXClient` 抽象 ＋ `twitter-api-v2`（OAuth1.0a）／ Mock（dryRun/テスト）。冪等キー・スレッド部分失敗の未完マーク＋停止・delete はベストエフォート |
 | ストア | `since_id`・投稿ログ（**personaId で鍵を切る**） | 最小 |
 | ペルソナ・レジストリ | `id` から任意のドシエをロード＋形式検証し `PersonaCore` を生成 | 1体（漱石）だが多人物前提のIF |
 

@@ -1,0 +1,33 @@
+# X（Twitter）出力アダプタの設定（docs/05・docs/06 M5）。
+# 既定 dryRun=true。実投稿は CLI で明示フラグ＋承認後のみ。
+
+dryRun: true # 既定。実投稿は post-manual の --post か DRY_RUN=false で明示
+autonomous: false # C 相当の自律投稿経路を有効化するか。**既定 false（運用上 false 厳守）**
+mirror_success: true # 監査ミラーに「成功投稿」イベントも流す（false で抑制可、C 昇格時に検討）
+
+# 投稿前プリフライト：channels.yaml の standard 上限を参照し、超過なら自動でスレッド化
+length_preflight:
+  enabled: true
+  channel: standard # config/channels.yaml の既定。超過時は thread に分割
+
+# OAuth 1.0a User Context（投稿には必須）
+oauth:
+  consumer_key_env: X_API_KEY
+  consumer_secret_env: X_API_SECRET
+  access_token_env: X_ACCESS_TOKEN
+  access_secret_env: X_ACCESS_SECRET
+
+retry:
+  max_attempts: 3
+  base_backoff_ms: 800
+
+# 投稿前の最後の砦：投稿直前にも killswitch をもう一度参照（承認後 race の防止）
+killswitch_recheck_before_post: true
+
+# 表示用メタ（アカウントの bio/ icon は手動運用。ここではログ・監査用の参照名のみ）
+account:
+  display_name: "【再現bot】夏目漱石"
+  handle_env: X_HANDLE # 既定 soseki_recall_bot（env で差替）
+  notes: |
+    bio に「再現/シミュレーション・自動投稿・故人・本人ではない・リプライ不可」を明示。
+    アイコンは様式化画像（実写・本人と誤認させる画像を避ける）。05 §1 準拠。

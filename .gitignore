@@ -5,6 +5,13 @@ eval/out/
 *.log
 .claude/
 
+# M5 ランタイム成果物（永続データは差替可能なバックエンド前提でローカルは無視）
+.killswitch
+audit.db
+audit.db-journal
+audit.db-wal
+audit.db-shm
+
 # 逐語ガード用コーパスの本文は重い・PD・再取得可能なのでコミットしない（manifest と README は残す）
 assets/persona/soseki/corpus/*.txt
 assets/persona/soseki/corpus/*.meta.json

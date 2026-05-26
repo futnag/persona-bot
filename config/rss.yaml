@@ -1,0 +1,35 @@
+# B phase（cron）で参照する RSS 取得元の一覧（docs/05・docs/06 M5）。
+# 政治/スポーツ偏重を避け、文化・社会・科学寄りの“着火剤”を選ぶ。
+# 取得は src/io/in/news.ts の fetchRss を流用（最小実装）。実フィードはコメントアウト例から選んで有効化する。
+
+default_profile: culture_society_science
+max_items_per_feed: 5 # 各フィードから先頭の何件を候補に入れるか
+
+profiles:
+  culture_society_science:
+    feeds:
+      # ── 例（コメントアウト・必要に応じて有効化）──
+      # - { name: "NHK 文化", url: "https://www.nhk.or.jp/rss/news/cat6.xml" }       # 文化・芸能
+      # - { name: "NHK 科学", url: "https://www.nhk.or.jp/rss/news/cat3.xml" }       # 科学・医療
+      # - { name: "NHK 社会", url: "https://www.nhk.or.jp/rss/news/cat1.xml" }       # 社会
+      # - { name: "BBC Culture",   url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" }
+      # - { name: "BBC Science",   url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" }
+      # - { name: "MIT News",      url: "https://news.mit.edu/rss/feed" }
+      # - { name: "Quanta Magazine", url: "https://www.quantamagazine.org/feed/" }
+      # - { name: "Aeon Essays",   url: "https://aeon.co/feed.rss" }
+      #
+      # 上記は実在 URL の一例（フィードの可用性は時期で変動するため、運用前に必ず検証）。
+      # 既定では空リスト＝B phase 実行時にエラーで止まる（誤発火防止）。
+    avoid_keywords:
+      [
+        "選挙",
+        "総裁",
+        "首相",
+        "解散",
+        "野球",
+        "サッカー",
+        "プロレス",
+        "競馬",
+        "賭",
+        "ギャンブル",
+      ]
