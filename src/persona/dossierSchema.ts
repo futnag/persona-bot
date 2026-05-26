@@ -32,6 +32,8 @@ export const dossierSchema = z.object({
     first_person: z.string().min(1),
     rhythm: z.string().min(1),
     avoid: z.array(z.string()).default([]),
+    /** responsiveness：設問の論点に直接触れてから自前概念へ翻訳する作法（任意・後方互換）。 */
+    engagement: z.string().optional(),
   }),
 
   worldview_anchors: z.array(worldviewAnchorSchema).min(1),

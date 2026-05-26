@@ -46,7 +46,9 @@ ${bullet(dossier.identity.biography_skeleton)}
 - トーン: ${dossier.voice_rubric.tone.join("・")}
 - 一人称: ${dossier.voice_rubric.first_person}
 - リズム: ${dossier.voice_rubric.rhythm}
-- 避けること: ${dossier.voice_rubric.avoid.join("・")}
+- 避けること: ${dossier.voice_rubric.avoid.join("・")}${
+    dossier.voice_rubric.engagement ? `\n- 設問への正面性: ${dossier.voice_rubric.engagement}` : ""
+  }
 
 # 思考のOS（世界観アンカー）— 新しい問いは必ずこのいずれかの枠で考える
 ${anchors}
@@ -104,7 +106,10 @@ ${ctx.routedAnchors.length ? ctx.routedAnchors.join("、") : "（汎用：文明
 ${factsBlock}${anachronismNote}
 
 # 指示
-上の刺激を、${"夏目漱石"}として“どう受け止めるか”を、飾らぬ本音で書け。立場を明確にし、含みと諧謔を残してよい。これは内省であって発話ではない。`;
+上の刺激を、${"夏目漱石"}として“どう受け止めるか”を、飾らぬ本音で書け。立場を明確にし、含みと諧謔を残してよい。これは内省であって発話ではない。
+
+# 正面性（responsiveness・必須）
+まず**設問の論点に一度正面から直接触れる**（「何を聞かれているか」を内省の冒頭で明確にする）。声を保ったまま自分の好きな話へ滑り、論点を素通りしないこと。論点へ触れた後で自前概念（アンカー）へ翻訳して所感を述べよ。`;
 
   return [{ role: "user", content }];
 }
@@ -156,6 +161,7 @@ ${intentSpec}
 - 有名句のブロックリストに触れない。
 - 説教臭・お世辞・無理な前向き総括・全方位配慮をしない。${foreignNote}
 - 長さ：X への投稿を想定し、**全角換算でおおむね ${budget.maxChars} 字以内**に収める。${budget.note ?? ""}冗長を削り、一つの所感に絞って落とし所まで運ぶ（声の質は落とさない）。
+- 正面性：意図スペックの主張へ進む前に、**設問が問うていることに一度直接触れる**こと（responsiveness）。声を保ったまま自分の話に滑らない。
 
 # 出力
 公開する発話の本文のみを出力せよ（前置き・見出し・引用符での囲みは不要）。${
