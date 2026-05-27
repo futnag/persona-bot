@@ -121,6 +121,16 @@ export function detectModernTerms(stimulus: string): string[] {
   return found.filter((t) => !found.some((u) => u !== t && u.includes(t)));
 }
 
+// ── 抽象的舶来思想語（-ism）の検出（修辞鋳型化対策の発火条件）──
+// substring "主義"、カタカナ -イズム／-イデオロギ／-リズム＋名前付きの主要 -ism 集を含む。
+const ISM_RE = /主義|イデオロギ|イズム|ニヒリズム|リアリズム|ロマン主義|浪漫主義|ヒューマニズム/;
+const ISM_TOPIC_LIST = ["合理主義", "理想主義", "現実主義", "実存主義", "国家主義", "民主主義", "自由主義"];
+
+export function detectAbstractIsm(stimulus: string): boolean {
+  if (ISM_RE.test(stimulus)) return true;
+  return ISM_TOPIC_LIST.some((t) => stimulus.includes(t));
+}
+
 // ── 事実RAG（小キュレーション・アンカー＋キーワード照合）──
 function contentTokens(s: string): string[] {
   // 漢字・カタカナの2字以上の連なりを内容語の手掛かりにする。

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectModernTerms, retrieveFacts, routeAnchors, scoreAnchors } from "./indexes.js";
+import { detectAbstractIsm, detectModernTerms, retrieveFacts, routeAnchors, scoreAnchors } from "./indexes.js";
 import type { WorldviewAnchor } from "./dossierSchema.js";
 import type { RetrievedFact } from "../types.js";
 
@@ -38,6 +38,21 @@ describe("detectModernTerms", () => {
     const r = detectModernTerms("生成AIについて");
     expect(r).toContain("生成AI");
     expect(r).not.toContain("AI");
+  });
+});
+
+describe("detectAbstractIsm", () => {
+  it("〜主義 を抽象的舶来思想語と判定する", () => {
+    expect(detectAbstractIsm("資本主義について")).toBe(true);
+    expect(detectAbstractIsm("共産主義は")).toBe(true);
+    expect(detectAbstractIsm("浪漫主義の系譜")).toBe(true);
+    expect(detectAbstractIsm("ヒューマニズム")).toBe(true);
+  });
+  it("具体題（猫／銀座／新図書館 等）は false", () => {
+    expect(detectAbstractIsm("我が家の猫の話")).toBe(false);
+    expect(detectAbstractIsm("銀座の人混みは")).toBe(false);
+    expect(detectAbstractIsm("新図書館を建てる計画")).toBe(false);
+    expect(detectAbstractIsm("子規の俳句について")).toBe(false);
   });
 });
 

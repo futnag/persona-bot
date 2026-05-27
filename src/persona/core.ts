@@ -164,7 +164,7 @@ export class PersonaCoreImpl implements PersonaCore {
         const pass2 = await this.deps.llm.complete({
           model: models.generation.model,
           system: this.system,
-          messages: buildPass2Messages(intentSpec, foreignTerms, budget, retryInstruction),
+          messages: buildPass2Messages(intentSpec, foreignTerms, budget, retryInstruction, req.structuralAvoidance),
           maxTokens: models.generation.max_tokens,
           temperature: generation.pass2_temperature,
           tag: "pass2",

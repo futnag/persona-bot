@@ -38,12 +38,40 @@ export const dossierSchema = z.object({
 
   worldview_anchors: z.array(worldviewAnchorSchema).min(1),
 
-  /** 反復抑制（recency 多様化）の対象語・伝記モチーフ（docs/04）。省略可。 */
+  /** 反復抑制（recency 多様化）の対象語・伝記モチーフ／頻発フレーズ／構造監視（docs/04）。 */
   diversity: z
     .object({
       recurring_motifs: z.array(z.string()).default([]),
+      /** 短句フレーズの reuse 監視。threshold 超で次回 Pass2 の「避ける逐語/比喩」に注入。 */
+      recurring_phrases: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            patterns: z.array(z.string()).min(1),
+            threshold: z.number().int().min(1).default(1),
+          }),
+        )
+        .default([]),
+      opening_chars: z.number().int().min(8).max(80).default(30),
+      closing_chars: z.number().int().min(8).max(80).default(30),
+      window_for_structure: z.number().int().min(1).default(5),
     })
-    .default({ recurring_motifs: [] }),
+    .default({
+      recurring_motifs: [],
+      recurring_phrases: [],
+      opening_chars: 30,
+      closing_chars: 30,
+      window_for_structure: 5,
+    }),
+
+  /** 修辞構造の選択肢（-ism 等の抽象的舶来思想語で、毎回同じ三段に固まらないため）。 */
+  rhetorical_structures: z
+    .object({
+      openings: z.array(z.string()).default([]),
+      closings: z.array(z.string()).default([]),
+      guidance: z.string().optional(),
+    })
+    .optional(),
 
   epistemic_boundary: z.object({
     as_of: z.string().min(1),

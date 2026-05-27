@@ -41,6 +41,8 @@ export interface GenRequest {
    * 未指定なら核は控えめな既定（standard 相当）で生成する。
    */
   outputBudget?: OutputBudget;
+  /** -ism 等抽象的刺激での修辞鋳型化を避ける指示（具体題では undefined）。 */
+  structuralAvoidance?: StructuralAvoidance;
   memory?: MemoryItem[]; // MVP では空配列（将来の記憶）
   sourceAgentId?: string; // 発話相手がエージェントの場合（Phase3）。MVP は undefined
   /**
@@ -76,6 +78,24 @@ export interface OutputBudget {
   channel: string; // "standard" | "long" | ...
   maxChars: number; // 全角換算の目標上限（X標準=140）
   note?: string; // Pass2 への補足（単発で収める 等）
+}
+
+/**
+ * 修辞構造の鋳型化対策（docs/02 §2 / docs/03）。-ism 等の抽象的舶来思想語で
+ * 「同じ三段（舶来名開き→中央批評→「半歩退いて」閉じ）」に固まる現象を防ぐ。
+ * 文脈アセンブラが直近 publicText の開き／閉じ／頻発フレーズから組み立て、
+ * Pass2 が**最低1つの構造要素を必ず変える**ことを義務化する。
+ * 具体題材（猫／銀座／新図書館 等）には設定しない（自由度維持）。
+ */
+export interface StructuralAvoidance {
+  /** 直近 N 件の publicText の冒頭（既定30字）。 */
+  recentOpenings: string[];
+  /** 直近 N 件の publicText の末尾（既定30字）。 */
+  recentClosings: string[];
+  /** しきい値超過で「避ける言い回し」に流す短句。 */
+  avoidPhrases: string[];
+  /** Pass2 への指示（「最低1つの構造要素を変える」等）。 */
+  mandate: string;
 }
 
 export interface RetrievedFact {

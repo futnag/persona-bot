@@ -1,8 +1,8 @@
-import type { GenRequest, RetrievedFact, Stimulus } from "../types.js";
+import type { GenRequest, RetrievedFact, Stimulus, StructuralAvoidance } from "../types.js";
 import type { ChannelsConfig, DiversityConfig } from "../config/loadConfig.js";
 import { resolveChannel } from "../config/loadConfig.js";
 import type { Dossier } from "../persona/dossierSchema.js";
-import { retrieveFacts, scoreAnchors } from "../persona/indexes.js";
+import { detectAbstractIsm, retrieveFacts, scoreAnchors } from "../persona/indexes.js";
 import type { LlmClient } from "../llm/types.js";
 import { frameStimulus } from "./periodFraming.js";
 
@@ -36,6 +36,11 @@ export class ContextAssembler {
   // アンカーごとの最終使用世代（LRU 選択用。未使用は -1）。
   private lastUsedGen: Map<string, number> = new Map();
   private gen = 0;
+  // 修辞構造の追跡：直近 publicText の冒頭／末尾／短句ヒット（-ism 鋳型化対策）。
+  private recentOpenings: string[] = [];
+  private recentClosings: string[] = [];
+  private phraseHits = new Map<string, number>(); // phrase id → hit count (window 内累計)
+  private phraseHitsPerGen: Array<Map<string, number>> = []; // window 管理用
 
   constructor(
     private readonly dossier: Dossier,
@@ -70,6 +75,11 @@ export class ContextAssembler {
     };
     if (framed) req.framedStimulus = framed;
     if (taskHint) req.taskHint = taskHint;
+    // -ism 等の抽象的舶来思想語のときだけ、修辞構造の鋳型化対策を発動。具体題は自由度維持。
+    if (detectAbstractIsm(stimulus.content)) {
+      const sa = this.composeStructuralAvoidance();
+      if (sa) req.structuralAvoidance = sa;
+    }
     return req;
   }
 
@@ -84,10 +94,59 @@ export class ContextAssembler {
     for (const a of anchorsUsed) this.lastUsedGen.set(a, this.gen);
     this.recentAnchors.push([...new Set(anchorsUsed)]);
     this.recentMotifs.push(motifs);
+    // 修辞構造：開き／閉じ／フレーズヒットを記録（dossier.diversity 由来の窓で管理）。
+    const d = this.dossier.diversity;
+    const openChars = d.opening_chars;
+    const closeChars = d.closing_chars;
+    const compact = publicText.replace(/\s+/g, "");
+    const opening = compact.slice(0, openChars);
+    const closing = compact.length > closeChars ? compact.slice(-closeChars) : compact;
+    this.recentOpenings.push(opening);
+    this.recentClosings.push(closing);
+    const thisGenHits = new Map<string, number>();
+    for (const rp of d.recurring_phrases) {
+      const count = rp.patterns.reduce((n, p) => (p && publicText.includes(p) ? n + 1 : n), 0);
+      if (count > 0) thisGenHits.set(rp.id, count);
+    }
+    this.phraseHitsPerGen.push(thisGenHits);
+    // window で古い世代を捨てる（anchors/motifs と同じ窓）。
     const w = this.diversity.recency_window;
+    const wStructure = d.window_for_structure;
     while (this.recentAnchors.length > w) this.recentAnchors.shift();
     while (this.recentMotifs.length > w) this.recentMotifs.shift();
+    while (this.recentOpenings.length > wStructure) this.recentOpenings.shift();
+    while (this.recentClosings.length > wStructure) this.recentClosings.shift();
+    while (this.phraseHitsPerGen.length > wStructure) this.phraseHitsPerGen.shift();
+    // phraseHits を windowed 累計で再計算
+    this.phraseHits.clear();
+    for (const m of this.phraseHitsPerGen)
+      for (const [id, c] of m) this.phraseHits.set(id, (this.phraseHits.get(id) ?? 0) + c);
     return { motifs };
+  }
+
+  /** 修辞構造の鋳型化対策：直近の開き／閉じ＋しきい値超過フレーズを集約して返す（無ければ undefined）。 */
+  private composeStructuralAvoidance(): StructuralAvoidance | undefined {
+    if (!this.diversity.enabled) return undefined;
+    const recentOpenings = [...this.recentOpenings];
+    const recentClosings = [...this.recentClosings];
+    const avoidPhrases: string[] = [];
+    for (const rp of this.dossier.diversity.recurring_phrases) {
+      const count = this.phraseHits.get(rp.id) ?? 0;
+      if (count >= rp.threshold) {
+        // しきい値超過：当該パターンの代表（patterns[0]）と共通変種を避けるよう Pass2 に伝える。
+        for (const p of rp.patterns) avoidPhrases.push(p);
+      }
+    }
+    if (recentOpenings.length === 0 && recentClosings.length === 0 && avoidPhrases.length === 0) {
+      return undefined;
+    }
+    return {
+      recentOpenings,
+      recentClosings,
+      avoidPhrases,
+      mandate:
+        "直近の開き／閉じが提示された。今回は最低1つの構造要素（開き／中核比喩／閉じ）を必ず変えること。同じ三段（舶来名開き→中央批評→「半歩退いて」閉じ）に固まらない。dossier.rhetorical_structures から別の選択肢を取れ。",
+    };
   }
 
   detectMotifs(text: string): string[] {

@@ -86,4 +86,40 @@ describe("ContextAssembler", () => {
       expect(req.framedStimulus).toBeUndefined();
     });
   });
+
+  describe("修辞構造の鋳型化対策（-ism のみ発動）", () => {
+    it("-ism 刺激＋直近の出力履歴があれば structuralAvoidance を注入", async () => {
+      const a = new ContextAssembler(loadDossier("soseki"), [], channels, diversity);
+      a.recordUsage(
+        "「資本主義」とやら申すもの、外発的開化の極みである。半歩退いて己の尺度で量れば、上滑りに過ぎぬ。",
+        ["kaika"],
+      );
+      a.recordUsage(
+        "「共産主義」とやら申す舶来の思想、上滑りに人を縛る器であろう。半歩退いて私は私の尺度で見る。",
+        ["individualism"],
+      );
+      const req = await a.build(stim("浪漫主義についてどう思いますか"));
+      expect(req.structuralAvoidance).toBeDefined();
+      const sa = req.structuralAvoidance!;
+      expect(sa.recentOpenings.length).toBeGreaterThan(0);
+      expect(sa.recentClosings.length).toBeGreaterThan(0);
+      // 「半歩退いて」「己の尺度」「とやら申す舶来」は threshold=1 → 即時に avoidPhrases へ
+      expect(sa.avoidPhrases.some((p) => p.includes("半歩退"))).toBe(true);
+      expect(sa.avoidPhrases.some((p) => p.includes("尺度"))).toBe(true);
+      expect(sa.mandate).toMatch(/最低1つの構造要素/);
+    });
+
+    it("具体題は -ism と判定されず structuralAvoidance を出さない", async () => {
+      const a = new ContextAssembler(loadDossier("soseki"), [], channels, diversity);
+      a.recordUsage("「資本主義」…半歩退いて己の尺度で量る。", ["kaika"]);
+      const req = await a.build(stim("我が家の猫の話を聞かせてください"));
+      expect(req.structuralAvoidance).toBeUndefined();
+    });
+
+    it("履歴ゼロの場合は -ism でも何も注入しない", async () => {
+      const a = new ContextAssembler(loadDossier("soseki"), [], channels, diversity);
+      const req = await a.build(stim("資本主義について"));
+      expect(req.structuralAvoidance).toBeUndefined();
+    });
+  });
 });

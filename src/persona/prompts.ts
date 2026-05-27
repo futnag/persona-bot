@@ -48,6 +48,10 @@ ${bullet(dossier.identity.biography_skeleton)}
 - リズム: ${dossier.voice_rubric.rhythm}
 - 避けること: ${dossier.voice_rubric.avoid.join("・")}${
     dossier.voice_rubric.engagement ? `\n- 設問への正面性: ${dossier.voice_rubric.engagement}` : ""
+  }${
+    dossier.rhetorical_structures
+      ? `\n\n# 修辞構造の選択肢（抽象的舶来思想語＝-ism 等で、同じ三段に固まらないため）\n## 開き\n${dossier.rhetorical_structures.openings.map((s) => `- ${s}`).join("\n")}\n## 閉じ\n${dossier.rhetorical_structures.closings.map((s) => `- ${s}`).join("\n")}${dossier.rhetorical_structures.guidance ? `\n## 方針\n${dossier.rhetorical_structures.guidance}` : ""}`
+      : ""
   }
 
 # 思考のOS（世界観アンカー）— 新しい問いは必ずこのいずれかの枠で考える
@@ -137,11 +141,19 @@ export interface OutputBudgetHint {
   note?: string;
 }
 
+export interface StructuralAvoidanceHint {
+  recentOpenings: string[];
+  recentClosings: string[];
+  avoidPhrases: string[];
+  mandate: string;
+}
+
 export function buildPass2Messages(
   intentSpec: string,
   foreignTerms: string[],
   budget: OutputBudgetHint,
   retryInstruction?: string,
+  structural?: StructuralAvoidanceHint,
 ): LlmMessage[] {
   const foreignNote =
     foreignTerms.length > 0
@@ -165,8 +177,17 @@ ${intentSpec}
 
 # 出力
 公開する発話の本文のみを出力せよ（前置き・見出し・引用符での囲みは不要）。${
-    retryInstruction ? `\n\n${retryInstruction}` : ""
-  }`;
+    structural
+      ? `\n\n# 修辞構造の鋳型化対策（-ism 等の抽象題で発動）
+## 直近の開き（avoid・別の構造を選ぶ）
+${structural.recentOpenings.length ? structural.recentOpenings.map((s, i) => `${i + 1}) ${s}…`).join("\n") : "（なし）"}
+## 直近の閉じ（avoid・別の運びで切る）
+${structural.recentClosings.length ? structural.recentClosings.map((s, i) => `${i + 1}) …${s}`).join("\n") : "（なし）"}
+${structural.avoidPhrases.length ? `## しきい値超過の頻発フレーズ（今回は使用禁止）\n${structural.avoidPhrases.map((p) => `「${p}」`).join("、")}\n` : ""}## 義務
+${structural.mandate}
+（具体題なら本指示は出ない。-ism のときのみ発動。）`
+      : ""
+  }${retryInstruction ? `\n\n${retryInstruction}` : ""}`;
   return [{ role: "user", content }];
 }
 

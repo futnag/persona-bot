@@ -24,7 +24,8 @@
     "kill": "tsx scripts/kill.ts",
     "unkill": "tsx scripts/unkill.ts",
     "delete": "tsx scripts/delete-post.ts",
-    "audit": "tsx scripts/audit-tail.ts"
+    "audit": "tsx scripts/audit-tail.ts",
+    "structure-demo": "tsx scripts/structure-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.98.0",
